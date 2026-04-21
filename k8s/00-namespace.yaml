@@ -1,0 +1,22 @@
+# ==================================================================
+# 00-namespace.yaml
+# ==================================================================
+# A Namespace is a logical folder inside a Kubernetes cluster. It
+# gives you a scope for names (you can have a "todo" Deployment in
+# two namespaces without collision), a quota target, and a unit of
+# RBAC. Every object belongs to exactly one namespace.
+#
+# We put our lab resources in `todo-lab` so they never mix with
+# kube-system or default.
+#
+# Apply with:   kubectl apply -f k8s/00-namespace.yaml
+# Inspect with: kubectl get ns
+# ==================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: todo-lab
+  labels:
+    # Labels are arbitrary key/value tags used by selectors and
+    # tooling. They are the glue that makes k8s relational.
+    app.kubernetes.io/part-of: todo-lab

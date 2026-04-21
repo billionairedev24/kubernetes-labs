@@ -1,0 +1,111 @@
+# ==================================================================
+# 10-deployment.yaml
+# ==================================================================
+# A Deployment is the high-level object that manages a set of
+# identical Pods. You tell it "I want N replicas of this Pod spec"
+# and it handles:
+#   * creating/deleting Pods to match the desired count
+#   * rolling updates when the image tag changes
+#   * rolling BACK if a rollout goes wrong
+#   * recreating Pods that crash or whose node disappears
+#
+# A Pod is the smallest deployable unit. For our app it wraps a
+# single container, but a Pod can host a "sidecar" or two that
+# share network and storage with the main container.
+#
+# Apply with:   kubectl apply -f k8s/10-deployment.yaml
+# Watch with:   kubectl -n todo-lab get pods -w
+# Logs with:    kubectl -n todo-lab logs deploy/todo-app -f
+# ==================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-app
+  namespace: todo-lab
+  labels:
+    app: todo-app
+spec:
+  # Number of Pods to keep running. Try `kubectl scale` later.
+  replicas: 2
+
+  # How the Deployment finds the Pods it owns. The selector MUST
+  # match the labels in the pod template below — this is the
+  # single most common source of "my pods are not updating" bugs.
+  selector:
+    matchLabels:
+      app: todo-app
+
+  # Rolling update strategy: replace Pods a few at a time so the
+  # user never sees downtime.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # never drop below desired replicas
+      maxSurge: 1         # create at most 1 extra Pod during rollout
+
+  # Template = the Pod the Deployment stamps out.
+  template:
+    metadata:
+      labels:
+        app: todo-app     # must match spec.selector.matchLabels above
+    spec:
+      # Spread Pods across nodes where possible (single-node Minikube
+      # ignores this, but it is a good habit).
+      containers:
+        - name: todo-kubenetes
+          # IMPORTANT: for Minikube we build the image INTO Minikube's
+          # docker daemon (see TEACHING_GUIDE). Then `imagePullPolicy:
+          # IfNotPresent` tells k8s "use the local image, don't try
+          # Docker Hub". For a real cluster, change the image to a
+          # registry reference like registry.example.com/todo-app:0.1.0
+          # and set pullPolicy to Always.
+          image: todo:v1
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+          # --- Configuration -----------------------------------------
+          # For now we set env vars inline. In the enhancements lab we
+          # will replace these with a ConfigMap reference.
+          env:
+            - name: APP_GREETING
+              value: "Hello from Kubernetes"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0"
+
+          # --- Resources ---------------------------------------------
+          # `requests` = what the scheduler guarantees.
+          # `limits`   = a hard ceiling; exceed CPU -> throttled,
+          #              exceed memory -> OOMKilled (pod restart).
+          resources:
+            requests:
+              cpu: "100m"       # 0.1 vCPU
+              memory: "256Mi"
+            limits:
+              cpu: "500m"       # 0.5 vCPU
+              memory: "512Mi"
+
+          # --- Probes ------------------------------------------------
+          # readinessProbe: "is this Pod ready to receive traffic?"
+          #   While it fails, the Service removes the Pod from its
+          #   endpoints — useful during slow startup.
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3
+
+          # livenessProbe: "is this Pod still alive?"
+          #   If it fails repeatedly, k8s KILLS the container and the
+          #   Deployment starts a fresh one.
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3

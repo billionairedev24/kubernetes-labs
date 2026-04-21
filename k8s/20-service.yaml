@@ -1,0 +1,40 @@
+# ==================================================================
+# 20-service.yaml
+# ==================================================================
+# Pods come and go; their IPs change. A Service is a stable virtual
+# IP + DNS name that load-balances traffic across the Pods matched
+# by its selector.
+#
+# Service types (the short version):
+#   ClusterIP    : reachable only from inside the cluster (default)
+#   NodePort     : also exposed on a fixed high port on every node
+#                  — great for local Minikube access
+#   LoadBalancer : cloud provider provisions an external LB (AWS/GCP)
+#   ExternalName : DNS alias to something outside the cluster
+#
+# We use NodePort so Minikube can reach it without any cloud LB.
+# In the enhancements lab we'll front the Service with an Ingress.
+#
+# Apply with:   kubectl apply -f k8s/20-service.yaml
+# Reach with:   minikube service todo-app -n todo-lab
+# ==================================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-app
+  namespace: todo-lab
+  labels:
+    app: todo-app
+spec:
+  type: NodePort
+  # The selector MUST match the Pod labels in the Deployment.
+  # Services do not care about the Deployment — they find Pods
+  # directly by label.
+  selector:
+    app: todo-app
+  ports:
+    - name: http
+      port: 80          # port the Service exposes INSIDE the cluster
+      targetPort: 8080  # port on the Pod (our container listens on 8080)
+      nodePort: 30080   # port on EACH node (30000-32767 range).
+                        # Minikube will surface this port on the VM IP.

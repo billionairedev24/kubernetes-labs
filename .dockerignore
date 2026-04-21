@@ -1,0 +1,40 @@
+# ==================================================================
+# .dockerignore — files to EXCLUDE from the Docker build context.
+# ==================================================================
+# When you run `docker build .`, Docker tars up the current directory
+# and sends it to the Docker daemon. Anything not ignored here is
+# shipped — including large build outputs and your IDE settings.
+#
+# Why it matters:
+#   * Faster builds (less to upload).
+#   * Smaller intermediate layers.
+#   * Avoids accidentally baking secrets (.env, credentials) into
+#     an image someone else will pull.
+# ==================================================================
+
+# Local build output — we rebuild inside the image.
+target/
+
+# IDE and editor noise.
+.idea/
+.vscode/
+*.iml
+
+# Version control metadata.
+.git/
+.gitignore
+.gitattributes
+
+# OS junk.
+.DS_Store
+Thumbs.db
+
+# Don't ship docs from the build context (they are not needed to run).
+HELP.md
+TEACHING_GUIDE.md
+
+# Never let local env files or secrets leak into an image.
+.env
+.env.*
+*.pem
+*.key

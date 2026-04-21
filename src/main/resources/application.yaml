@@ -1,0 +1,38 @@
+# ==================================================================
+# application.yaml — Spring Boot configuration.
+# ==================================================================
+# DevOps perspective:
+#   - Values here are DEFAULTS baked into the JAR.
+#   - Any of them can be overridden at runtime in a CONTAINER-FIRST
+#     way via environment variables (Spring's relaxed binding):
+#       app.greeting       -> APP_GREETING
+#       server.port        -> SERVER_PORT
+#   - That is how we will inject ConfigMap / Secret values in the
+#     Kubernetes lab without rebuilding the image.
+# ==================================================================
+spring:
+  application:
+    name: todo-app
+
+server:
+  # Port the embedded Tomcat listens on INSIDE the container.
+  # The Dockerfile EXPOSEs this port; the k8s Service forwards to it.
+  port: 8080
+
+# Actuator: expose only the health endpoint to the network.
+# Kubernetes liveness/readiness probes will hit /actuator/health.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Custom application properties the controller reads.
+# Override this at runtime with APP_GREETING=... (env var) or
+# via a Kubernetes ConfigMap.
+app:
+  greeting: "Hello from the Todo app — running locally"

@@ -1,0 +1,43 @@
+# ==================================================================
+# ingress.yaml  (ENHANCEMENT — introduce in lab 4)
+# ==================================================================
+# A Service of type NodePort works, but it is ugly: you access the
+# app by IP:port. An Ingress gives you NAME-BASED routing with a
+# single public entry point that fans out to many Services.
+#
+#   Internet --> Ingress controller --> Ingress rules --> Service --> Pods
+#
+# The Ingress RESOURCE is just rules. The Ingress CONTROLLER is the
+# thing that actually reads those rules and runs a reverse proxy.
+# In Minikube you enable one built-in:
+#
+#   minikube addons enable ingress
+#
+# Then add a hostname to /etc/hosts pointing at Minikube's IP:
+#
+#   echo "$(minikube ip)  todo.local" | sudo tee -a /etc/hosts
+#
+# Now http://todo.local routes to this Ingress.
+# ==================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: todo-app
+  namespace: todo-lab
+  annotations:
+    # Re-write requests to / before forwarding upstream. Many
+    # controllers need annotations like this for rewrites.
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: todo.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: todo-app
+                port:
+                  number: 80

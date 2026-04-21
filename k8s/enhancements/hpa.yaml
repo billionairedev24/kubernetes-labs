@@ -1,0 +1,33 @@
+# ==================================================================
+# hpa.yaml  (ENHANCEMENT — introduce in lab 5)
+# ==================================================================
+# HorizontalPodAutoscaler (HPA) scales the Deployment's replica
+# count up and down based on observed metrics. Classic signal is
+# CPU utilization — when average CPU across Pods exceeds the target,
+# HPA adds Pods; when it drops, it removes them.
+#
+# Prereq: the metrics-server addon.
+#   minikube addons enable metrics-server
+#
+# Apply, then generate load with `hey` or `ab` and watch:
+#   kubectl -n todo-lab get hpa -w
+# ==================================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: todo-app
+  namespace: todo-lab
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: todo-app
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60

@@ -1,0 +1,53 @@
+# ==================================================================
+# docker-compose.yml — run the app LOCALLY with one command.
+# ==================================================================
+# docker-compose is for the developer's laptop. It describes a set
+# of containers and how they talk to each other, and brings them up
+# / down together with `docker compose up` / `docker compose down`.
+#
+# Think of it as a minimal, single-machine precursor to Kubernetes.
+# Everything we do here has a k8s equivalent:
+#
+#   compose `services:`     -> k8s Deployment + Pod
+#   compose `ports:`        -> k8s Service of type NodePort / LoadBalancer
+#   compose `environment:`  -> k8s ConfigMap (non-secret) / Secret (secret)
+#   compose `volumes:`      -> k8s PersistentVolumeClaim
+#   compose `healthcheck:`  -> k8s livenessProbe / readinessProbe
+# ==================================================================
+
+services:
+
+  todo:
+    # `build: .` means "build the image from the Dockerfile in this
+    # directory". `image:` names the resulting image so we can tag
+    # it and push it to a registry later.
+    build: .
+    image: todo-app:0.1.0
+
+    # Map host port 8080 to container port 8080.
+    # Open http://localhost:8080 after `docker compose up`.
+    ports:
+      - "8080:8080"
+
+    # Environment variables the app reads.
+    # Notice how APP_GREETING maps to `app.greeting` in application.yaml
+    # thanks to Spring Boot's relaxed binding.
+    environment:
+      APP_GREETING: "Hello from docker-compose"
+      # JVM tuning — in a container it's good hygiene to hint at memory.
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0"
+
+    # Container-side healthcheck. docker-compose uses this to report
+    # service health in `docker compose ps`. Kubernetes will use the
+    # probes we define in k8s/deployment.yaml instead.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
+
+    # `unless-stopped` restarts the container on crash or host reboot,
+    # but respects an explicit `docker stop`. Closest compose analog
+    # to a k8s Deployment's restart behavior.
+    restart: unless-stopped

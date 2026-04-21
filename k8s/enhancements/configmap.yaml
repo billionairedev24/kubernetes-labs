@@ -1,0 +1,29 @@
+# ==================================================================
+# configmap.yaml  (ENHANCEMENT — introduce in lab 2)
+# ==================================================================
+# A ConfigMap holds non-secret configuration as key/value pairs.
+# Why use it?
+#   * Separates config from the image. Same image runs in dev, stg,
+#     prod with different ConfigMaps.
+#   * Can be consumed three ways: env vars, command-line args, or
+#     mounted as files. We use the env-var approach here.
+#
+# Step for the student:
+#   1. kubectl apply -f k8s/enhancements/configmap.yaml
+#   2. Edit 10-deployment.yaml: replace the inline `env:` block with
+#      the `envFrom:` form below, then kubectl apply.
+#   3. Watch the rolling update and see the greeting change.
+#
+#   # in the Deployment's container spec, replace env: with:
+#   envFrom:
+#     - configMapRef:
+#         name: todo-config
+# ==================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-config
+  namespace: todo-lab
+data:
+  APP_GREETING: "Hello from a ConfigMap — editable without rebuilds"
+  JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75.0"

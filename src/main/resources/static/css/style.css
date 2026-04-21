@@ -1,0 +1,68 @@
+/*
+   ============================================================
+   style.css — a deliberately tiny stylesheet.
+   ============================================================
+   Teaching note:
+     Static files under src/main/resources/static/ are served
+     by Spring Boot at the root of the web server. The template
+     references this file as /css/style.css.
+   ============================================================
+*/
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #f4f6f8;
+    margin: 0;
+    padding: 2rem;
+    color: #222;
+}
+
+main {
+    max-width: 640px;
+    margin: 0 auto;
+    background: white;
+    padding: 2rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+h1 { margin-top: 0; }
+
+.hint { color: #667; font-size: 0.9rem; }
+
+.add-form { display: flex; gap: 0.5rem; margin: 1.5rem 0; }
+.add-form input {
+    flex: 1;
+    padding: 0.6rem;
+    border: 1px solid #ccd;
+    border-radius: 4px;
+    font-size: 1rem;
+}
+.add-form button, .delete, .toggle {
+    padding: 0.6rem 1rem;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 1rem;
+}
+.add-form button { background: #2d7; color: white; }
+.delete { background: #e44; color: white; }
+.toggle { background: #eee; }
+
+.todo-list { list-style: none; padding: 0; }
+.todo-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #eee;
+}
+.todo-list li.done .task { text-decoration: line-through; color: #888; }
+.task { flex: 1; }
+
+.inline { display: inline; margin: 0; }
+
+.footer { margin-top: 2rem; font-size: 0.85rem; color: #667; }
+.footer a { color: #37a; }

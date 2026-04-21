@@ -1,0 +1,52 @@
+<!--
+    ==============================================================
+    todos.html — the one and only UI template.
+    ==============================================================
+    Teaching note:
+      * Thymeleaf renders HTML on the server. Any `th:*` attribute
+        is evaluated server-side; the browser sees plain HTML.
+      * Because this page is rendered from Java, the student can
+        see in one place: URL -> controller -> template -> HTML.
+      * Static assets (CSS) come from /static which Spring Boot
+        serves automatically.
+    ==============================================================
+-->
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Todo App</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
+</head>
+<body>
+<main>
+    <h1 th:text="${greeting}">Greeting goes here</h1>
+    <p class="hint">
+        Pod / host: <code th:text="${host}">hostname</code>
+    </p>
+
+    <!-- Form to add a new todo -->
+    <form th:action="@{/todos}" method="post" class="add-form">
+        <input type="text" name="task" placeholder="What do you need to do?" required autofocus/>
+        <button type="submit">Add</button>
+    </form>
+
+    <!-- List of existing todos -->
+    <ul class="todo-list">
+        <li th:each="t : ${todos}" th:classappend="${t.done()} ? 'done' : ''">
+            <form th:action="@{'/todos/' + ${t.id()} + '/done'}" method="post" class="inline">
+                <button type="submit" class="toggle" th:text="${t.done()} ? '✓' : '○'">○</button>
+            </form>
+            <span class="task" th:text="${t.task()}">task text</span>
+            <form th:action="@{'/todos/' + ${t.id()} + '/delete'}" method="post" class="inline">
+                <button type="submit" class="delete">Delete</button>
+            </form>
+        </li>
+    </ul>
+
+    <p class="footer">
+        Health: <a th:href="@{/actuator/health}">/actuator/health</a>
+    </p>
+</main>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    ============================================================
+    pom.xml — Maven build file for the Todo Spring Boot app.
+    ============================================================
+    DevOps perspective:
+      * Maven builds the Java source into a single deployable
+        artifact (a JAR). That JAR is what we copy into our
+        Docker image. If the POM is wrong, the build fails and
+        nothing downstream (Docker, k8s) can run.
+      * Packaging is <jar> (not <war>) so the app runs with the
+        embedded Tomcat that Spring Boot bundles. One command to
+        start: `java -jar app.jar`. No external servlet container
+        needed inside the container — this keeps the image small
+        and the deployment model simple.
+      * The `spring-boot-maven-plugin` repackages the JAR into an
+        executable "fat JAR" that contains every dependency. That
+        is what we ship.
+    ============================================================
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Inherit sensible defaults, dependency versions, and plugin config from Spring Boot. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.0.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.meda</groupId>
+    <artifactId>kubernetes</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <!--
+        Packaging is JAR (not WAR). A fat JAR with embedded Tomcat
+        is the simplest thing to containerize.
+    -->
+    <packaging>jar</packaging>
+    <name>todo-app</name>
+    <description>A simple Todo web app used to teach Docker and Kubernetes.</description>
+
+    <properties>
+        <!-- Java 17 is a widely available LTS. A newer JDK is fine — Maven
+             will still produce class files at this level. Bump only if
+             every developer machine has the newer JDK installed. -->
+        <java.version>17</java.version>
+    </properties>
+
+    <dependencies>
+        <!-- Thymeleaf: server-side HTML templates (our simple UI). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf</artifactId>
+        </dependency>
+
+        <!-- Spring MVC: HTTP controllers, routing, JSON support. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+
+        <!--
+            Embedded Tomcat. NOTE: we REMOVED <scope>provided</scope>.
+            That scope is for WAR deployments into an external server.
+            Since we ship a JAR that runs standalone, Tomcat must be
+            bundled inside it.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-tomcat</artifactId>
+        </dependency>
+
+        <!-- Spring Boot Actuator: exposes /actuator/health, /actuator/info, etc.
+             Kubernetes uses these endpoints for liveness/readiness probes. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <!-- Test scopes stay as-is. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-thymeleaf-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- The produced JAR will be named `app.jar` so our Dockerfile
+             can copy it by a stable, predictable name. -->
+        <finalName>app</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
