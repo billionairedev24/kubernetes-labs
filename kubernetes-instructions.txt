@@ -1,0 +1,360 @@
+=========================================================================
+KUBERNETES INSTRUCTIONS — todo-app on Minikube
+=========================================================================
+
+A plain-text, copy-paste guide to build, deploy, verify, operate, and
+recover the todo-app Spring Boot workload on Minikube.
+
+Cluster       : Minikube (single node, Docker driver)
+Namespace     : todo-lab
+Image         : todo-app:0.1.0 (built into Minikube's Docker daemon)
+Manifests     : k8s/00-namespace.yaml
+                k8s/10-deployment.yaml
+                k8s/20-service.yaml
+
+-------------------------------------------------------------------------
+TABLE OF CONTENTS
+-------------------------------------------------------------------------
+  1. Prerequisites
+  2. Start Minikube
+  3. Build the container image
+  4. Deploy the application
+  5. Verify the deployment
+  6. Access the application
+  7. View logs and status
+  8. Scale the application
+  9. Roll out a new version
+ 10. Roll back a bad version
+ 11. Change configuration
+ 12. Troubleshooting
+ 13. Tear down
+
+
+=========================================================================
+1. PREREQUISITES
+=========================================================================
+
+Install these tools and confirm each one prints a version:
+
+    java --version
+    mvn --version            # or use ./mvnw from the project root
+    docker --version
+    docker compose version
+    minikube version
+    kubectl version --client
+
+If any command is missing, install it before continuing.
+
+
+=========================================================================
+2. START MINIKUBE
+=========================================================================
+
+Start a single-node cluster with enough resources:
+
+    minikube start --cpus=2 --memory=4096 --driver=docker
+
+Confirm it is up:
+
+    minikube status
+    kubectl config current-context       # should print: minikube
+    kubectl get nodes                    # node should be Ready
+
+
+=========================================================================
+3. BUILD THE CONTAINER IMAGE
+=========================================================================
+
+Minikube has its own Docker daemon. You must build the image INSIDE
+that daemon so the cluster can find it without a registry.
+
+Step 1 — Point your shell at Minikube's Docker:
+
+    eval $(minikube docker-env)
+
+Step 2 — Build the image:
+
+    docker build -t todo-app:0.1.0 .
+
+Step 3 — Confirm the image is visible to the cluster:
+
+    docker images | grep todo-app
+
+You should see a line for todo-app:0.1.0.
+
+NOTE: The `eval $(minikube docker-env)` setting only applies to the
+current shell. If you open a new terminal, run it again before building.
+
+
+=========================================================================
+4. DEPLOY THE APPLICATION
+=========================================================================
+
+Apply the manifests in order. The numeric prefixes matter: the
+namespace must exist before the Deployment and Service are created
+inside it.
+
+    kubectl apply -f k8s/00-namespace.yaml
+    kubectl apply -f k8s/10-deployment.yaml
+    kubectl apply -f k8s/20-service.yaml
+
+Wait for the rolling deployment to finish:
+
+    kubectl -n todo-lab rollout status deploy/todo-app --timeout=120s
+
+Expected result: "deployment "todo-app" successfully rolled out".
+
+
+=========================================================================
+5. VERIFY THE DEPLOYMENT
+=========================================================================
+
+Check objects in the namespace:
+
+    kubectl -n todo-lab get deploy,svc,pods -o wide
+
+Healthy state looks like:
+  - Deployment READY column shows N/N (e.g. 2/2).
+  - All Pods are STATUS=Running with READY=1/1.
+  - Service has a ClusterIP and a NodePort.
+
+Confirm the Service has live endpoints:
+
+    kubectl -n todo-lab get endpoints todo-app
+
+If the ENDPOINTS column is empty, no Pod is ready yet — wait a few
+seconds or check the logs (see section 7 and 12).
+
+
+=========================================================================
+6. ACCESS THE APPLICATION
+=========================================================================
+
+Open the app in a browser:
+
+    minikube service todo-app -n todo-lab
+
+Or get the URL and curl it:
+
+    URL=$(minikube service todo-app -n todo-lab --url)
+    echo "$URL"
+    curl -s "$URL/actuator/health"         # expect {"status":"UP",...}
+    curl -s -o /dev/null -w '%{http_code}\n' "$URL/"   # expect 200
+
+You can also port-forward, bypassing the Service:
+
+    kubectl -n todo-lab port-forward deploy/todo-app 8080:8080
+    # then visit http://localhost:8080
+
+Refresh the page a few times — the hostname in the header changes as
+the Service load-balances across Pods.
+
+
+=========================================================================
+7. VIEW LOGS AND STATUS
+=========================================================================
+
+Tail logs of the whole Deployment (all Pods):
+
+    kubectl -n todo-lab logs -f deploy/todo-app --all-containers=true --max-log-requests=10
+
+Logs of a single Pod:
+
+    kubectl -n todo-lab get pods
+    kubectl -n todo-lab logs <pod-name> --tail=100
+
+Logs from a crashed container (the one before the current):
+
+    kubectl -n todo-lab logs <pod-name> --previous
+
+Describe a Pod (events, probes, state, restart counts):
+
+    kubectl -n todo-lab describe pod <pod-name>
+
+Recent cluster events in the namespace:
+
+    kubectl -n todo-lab get events --sort-by=.lastTimestamp
+
+
+=========================================================================
+8. SCALE THE APPLICATION
+=========================================================================
+
+Scale up:
+
+    kubectl -n todo-lab scale deploy/todo-app --replicas=4
+
+Scale down:
+
+    kubectl -n todo-lab scale deploy/todo-app --replicas=2
+
+Watch Pods come and go in real time:
+
+    kubectl -n todo-lab get pods -w
+    # press Ctrl+C to stop watching
+
+
+=========================================================================
+9. ROLL OUT A NEW VERSION
+=========================================================================
+
+Step 1 — Build the new tag into Minikube's Docker (new shell? re-run
+         `eval $(minikube docker-env)` first):
+
+    docker build -t todo-app:0.2.0 .
+
+Step 2 — Point the Deployment at the new image:
+
+    kubectl -n todo-lab set image deploy/todo-app todo-kubenetes=todo-app:0.2.0
+
+Step 3 — Watch the rollout:
+
+    kubectl -n todo-lab rollout status deploy/todo-app --timeout=120s
+
+Step 4 — Confirm the running image:
+
+    kubectl -n todo-lab get pods -o jsonpath='{.items[*].spec.containers[*].image}{"\n"}'
+
+ALTERNATIVE: edit the `image:` field in k8s/10-deployment.yaml and
+run `kubectl apply -f k8s/10-deployment.yaml`.
+
+TIP: Avoid the tag `latest`. Always roll out a specific version so
+rollbacks are deterministic.
+
+
+=========================================================================
+10. ROLL BACK A BAD VERSION
+=========================================================================
+
+See rollout history:
+
+    kubectl -n todo-lab rollout history deploy/todo-app
+
+Roll back to the previous revision:
+
+    kubectl -n todo-lab rollout undo deploy/todo-app
+
+Roll back to a specific revision number:
+
+    kubectl -n todo-lab rollout undo deploy/todo-app --to-revision=3
+
+Confirm:
+
+    kubectl -n todo-lab rollout status deploy/todo-app
+
+If a rollout is stuck and you want to stop it without fully rolling
+back yet:
+
+    kubectl -n todo-lab rollout pause deploy/todo-app
+    # investigate
+    kubectl -n todo-lab rollout resume deploy/todo-app
+
+
+=========================================================================
+11. CHANGE CONFIGURATION
+=========================================================================
+
+CASE A — Inline environment variable in k8s/10-deployment.yaml
+
+  1. Edit the `env:` block (for example, change APP_GREETING).
+  2. Re-apply:
+        kubectl apply -f k8s/10-deployment.yaml
+  3. Kubernetes performs a rolling update automatically.
+        kubectl -n todo-lab rollout status deploy/todo-app
+
+CASE B — ConfigMap (k8s/enhancements/configmap.yaml)
+
+  1. Apply the new ConfigMap:
+        kubectl apply -f k8s/enhancements/configmap.yaml
+  2. Pods consuming it via envFrom do NOT auto-reload. Restart them:
+        kubectl -n todo-lab rollout restart deploy/todo-app
+        kubectl -n todo-lab rollout status deploy/todo-app
+
+CASE C — Secret (k8s/enhancements/secret.yaml)
+
+  Same as ConfigMap: apply the Secret, then `rollout restart`.
+
+
+=========================================================================
+12. TROUBLESHOOTING
+=========================================================================
+
+SYMPTOM: Pod stuck in ImagePullBackOff or ErrImagePull
+    kubectl -n todo-lab describe pod <pod-name> | grep -A3 -i image
+
+  Almost always cause: image was built in your laptop's Docker, not
+  Minikube's. Fix:
+    eval $(minikube docker-env)
+    docker build -t todo-app:0.1.0 .
+    kubectl -n todo-lab rollout restart deploy/todo-app
+
+SYMPTOM: Pod in CrashLoopBackOff
+    kubectl -n todo-lab logs <pod-name> --previous
+    kubectl -n todo-lab describe pod <pod-name>
+
+  Common causes: bad env var value, missing ConfigMap/Secret
+  referenced by envFrom, wrong port mapping vs. probes.
+
+SYMPTOM: Pod OOMKilled
+    kubectl -n todo-lab describe pod <pod-name> | grep -A1 'Last State'
+
+  The container hit its memory limit. Either raise the limit in
+  k8s/10-deployment.yaml (resources.limits.memory) or lower the JVM
+  heap percentage in JAVA_TOOL_OPTIONS.
+
+SYMPTOM: Service returns nothing / empty endpoints
+    kubectl -n todo-lab get endpoints todo-app
+
+  If ENDPOINTS is <none>, the Service selector does not match any
+  Pod's labels. Check that both sides still use:  app: todo-app
+
+SYMPTOM: Readiness probe keeps failing
+    kubectl -n todo-lab describe pod <pod-name>
+  Read the Events section at the bottom. If the JVM genuinely needs
+  longer to warm up, increase `initialDelaySeconds` on the readiness
+  probe in k8s/10-deployment.yaml rather than raising `failureThreshold`.
+
+SYMPTOM: Everything is wedged
+  The fastest fix in a lab environment:
+    minikube delete
+    minikube start --cpus=2 --memory=4096 --driver=docker
+  Then redo sections 3 and 4.
+
+
+=========================================================================
+13. TEAR DOWN
+=========================================================================
+
+Delete just this app (keeps the cluster running):
+
+    kubectl delete -f k8s/20-service.yaml
+    kubectl delete -f k8s/10-deployment.yaml
+    kubectl delete -f k8s/00-namespace.yaml
+
+Stop the cluster (preserves its state on disk):
+
+    minikube stop
+
+Delete the cluster entirely (wipes everything):
+
+    minikube delete
+
+
+=========================================================================
+QUICK REFERENCE — MOST-USED COMMANDS
+=========================================================================
+
+    eval $(minikube docker-env)                                   # once per shell
+    docker build -t todo-app:0.1.0 .                              # build
+    kubectl apply -f k8s/                                         # apply all manifests
+    kubectl -n todo-lab get pods                                  # pod status
+    kubectl -n todo-lab get deploy,svc,pods -o wide               # namespace snapshot
+    kubectl -n todo-lab logs -f deploy/todo-app                   # tail logs
+    kubectl -n todo-lab rollout status deploy/todo-app            # wait for rollout
+    kubectl -n todo-lab rollout undo deploy/todo-app              # revert
+    kubectl -n todo-lab scale deploy/todo-app --replicas=N        # scale
+    minikube service todo-app -n todo-lab                         # open in browser
+
+=========================================================================
+END
+=========================================================================
